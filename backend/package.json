@@ -1,0 +1,32 @@
+{
+  "name": "fixflow-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FixFlow backend — Phase 5 comments, activity history, and dashboard statistics",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed:admin": "node scripts/seedAdmin.js",
+    "test": "node --test tests/env.test.js tests/app.test.js tests/shutdown.test.js tests/user.test.js tests/auth.test.js tests/authorization.test.js tests/issue.model.test.js tests/issue.workflow.test.js tests/issue.authorization.test.js tests/issue.api.test.js tests/comment.test.js tests/activity.test.js tests/dashboard.test.js tests/transaction.test.js",
+    "test:integration": "node --test tests/auth.integration.test.js",
+    "test:integration:issues": "node --test tests/issue.integration.test.js",
+    "test:integration:collaboration": "node --test tests/collaboration.integration.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.13.5",
+    "morgan": "^1.10.0",
+    "zod": "^4.6.7"
+  }
+}
