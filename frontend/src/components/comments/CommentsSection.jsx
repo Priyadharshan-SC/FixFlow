@@ -21,6 +21,7 @@ export function CommentsSection({ issueId, onCommentAdded }) {
   const [comments, setComments] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -57,7 +58,7 @@ export function CommentsSection({ issueId, onCommentAdded }) {
     const controller = new AbortController();
     fetchComments(page, controller.signal);
     return () => controller.abort();
-  }, [fetchComments, page]);
+  }, [fetchComments, page, revision]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -75,11 +76,8 @@ export function CommentsSection({ issueId, onCommentAdded }) {
       await addCommentApi(issueId, content.trim());
       setContent('');
       showToast({ variant: 'success', message: 'Comment added.' });
-      if (page === 1) {
-        await fetchComments(1);
-      } else {
-        setPage(1);
-      }
+      setPage(1);
+      setRevision(value => value + 1);
       onCommentAdded?.();
     } catch (err) {
       const apiErr = extractApiError(err, 'Failed to add comment');
@@ -152,7 +150,7 @@ export function CommentsSection({ issueId, onCommentAdded }) {
           <Skeleton className="h-20 w-full rounded-lg" />
         </div>
       ) : loadError ? (
-        <ErrorState message={loadError} onRetry={() => fetchComments(page)} />
+        <ErrorState message={loadError} onRetry={() => setRevision(value => value + 1)} />
       ) : comments.length === 0 ? (
         <EmptyState
           icon={MessageSquare}

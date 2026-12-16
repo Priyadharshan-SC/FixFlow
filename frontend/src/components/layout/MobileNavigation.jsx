@@ -1,8 +1,10 @@
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { SidebarNavContent } from './Sidebar.jsx';
 
 export function MobileNavigation({ isOpen, onClose }) {
+  const panel = useDialogFocus(isOpen);
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKeyDown = (event) => {
@@ -27,7 +29,7 @@ export function MobileNavigation({ isOpen, onClose }) {
         }
       }}
     >
-      <div className="relative w-64 max-w-[80vw] h-full bg-[var(--ff-sidebar)] shadow-xl">
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Navigation" className="overflow-y-auto relative w-64 max-w-[80vw] h-full bg-[var(--ff-sidebar)] shadow-xl">
         <button
           type="button"
           onClick={onClose}

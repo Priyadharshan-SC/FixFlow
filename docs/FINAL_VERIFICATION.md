@@ -1,4 +1,47 @@
-# FixFlow — Final Verification (Phases 1 + 1.5)
+# FixFlow verification
+
+## Phase 8 · 16 December 2026 · READY FOR DEVELOPER REVIEW & SUBMISSION PREP
+
+Final documentation audit, public QA report sanitization, Code0 record verification, demonstration/interview guides, submission checklist, security scan, and Section 17 final verification completed by Antigravity (Node `v24.18.0`, npm `11.16.0`, Windows).
+
+- **Automated & build checks (re-executed post-documentation edits):** `npm --prefix backend test` (`72/72` across `28` suites), `npm --prefix frontend test` (`21/21` across `7` files), `npm --prefix frontend run lint` (exit `0`), `npm --prefix frontend run build` (`vite v8.4.3`, clean bundle), `npm --prefix backend ls --all`, `npm --prefix frontend ls --all`, `npm --prefix backend audit` (`0` vulnerabilities), `npm --prefix frontend audit` (`0` vulnerabilities), and `git diff --check` (exit `0`). Live Atlas runtime & E2E evidence is reused from the unmodified runtime state verified immediately prior in Phase 7 below.
+- **Documentation & sanitization:** Rewrote [`README.md`](../README.md), refined [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) (`7` Mermaid diagrams) & [`docs/API_DOCUMENTATION.md`](API_DOCUMENTATION.md), sanitized public QA/verification logs (removed workstation IP & isolated test DB IDs), updated `.env.example` / `backend/.env.example` `CLIENT_URL` for both `5173` & `4173`, verified `23` sanitized screenshots (`1.37 MB`) & `.code0/tasks/*` records, and authored [`docs/DEMO_SCRIPT.md`](DEMO_SCRIPT.md), [`docs/DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md), [`docs/SUBMISSION_CHECKLIST.md`](SUBMISSION_CHECKLIST.md), and `gpt/phase-8/` (`9` files).
+- **Independent user verification & submission status:** Git publication, Atlas credential rotation confirmation, 20-item manual developer verification, demo video recording, and assessment submission remain explicitly pending developer action (`docs/SUBMISSION_CHECKLIST.md`).
+
+---
+
+## Phase 7 · 16 December 2026 · PASS (with non-blocking advisory notes)
+
+Full-stack Phase 7 integration, security, live MongoDB Atlas, API contract, production preview, responsive, and regression verification completed by Antigravity (Node `v24.18.0`, npm `11.16.0`, Chrome headless via Playwright Core, Windows).
+
+- **Automated & build checks:** `npm --prefix backend test` (`72/72` across `28` suites), `npm --prefix frontend test` (`21/21` across `7` files — correcting the `19`-test Phase 6 doc count to match the actual `7`-file suite), `npm --prefix frontend run lint` (exit `0`), and `npm --prefix frontend run build` (`vite v8.4.3`, `454ms`, `349.35 kB` main chunk + `439.41 kB` lazy `DashboardPage` chunk + `33.53 kB` CSS) all pass.
+- **Clean dependency reproducibility:** Both `npm --prefix backend ci` (`112` packages) and `npm --prefix frontend ci` (`401` packages), `npm ls --all` on both workspaces, and `npm audit` on both (`0` vulnerabilities; `eslint@9.39.5` deprecation warning noted) pass.
+- **Environment & secret hygiene:** `backend/.env` and `frontend/.env` are gitignored (`git ls-files` `0`), all placeholder `.env.example` templates are clean, and a `419`-snapshot scan across source, `frontend/dist/`, `gpt/phase-*`, and full Git history (`fabdbc5`, `df13595`, `02d101a`) found `0` private credential matches.
+- **Live MongoDB Atlas & HTTP integration:** Atlas `fixflow` ping returned `{ ok: 1 }` (after allowlisting the workstation's current public IPv4 address); stale temporary `@browser.test` admin user (`1` record) cleaned from `fixflow`, leaving `fixflow` empty (`0` docs across all collections). All 3 live Atlas integration suites (`test:integration` `16.99s`, `test:integration:issues` `28.50s`, `test:integration:collaboration` `43.63s` in an isolated test database), `73`-request live HTTP contract/concurrency/stats/latency verification (`http.cjs`), and live `SIGINT` graceful shutdown (`listening: false`, `readyState: 0`, `exitCode: 0`) passed and removed their isolated databases cleanly.
+- **Live browser E2E, recovery, security & responsive QA:** Full 3-actor Chromium E2E (`focused.cjs` across `5173` dev + `4173` preview, dark & light themes, `73` API requests, `0` HTTP `429`s), simulated preview HTTP `429` `Retry-After` / network-recovery (`recovery.cjs` on `4183`), CORS `403` rejection, malformed JSON `400`, register role-spoof `400`, literal XSS rendering, invalid ID / `404` states, keyboard Escape/Tab checks, and zero-overflow responsive layouts (`1440x900`, `1024x768`, `768x1024`, `390x844`) all passed. Full details live in [`docs/QA_REPORT.md`](QA_REPORT.md).
+- **Non-blocking advisory notes:** `eslint@9.39.5` upstream deprecation (`0` vulns); `CLIENT_URL` requires including `http://localhost:4173` when running Vite preview live; `sessionStorage` JWT storage is readable by same-origin scripts and stateless logout cannot revoke live tokens before `1h` expiry; non-Chromium browsers and assistive screen readers remain untested; MongoDB credential rotation remains user-controlled; uncommitted changes await review before Phase 8 / commit.
+
+---
+
+## Phase 6 · 16 December 2026 · PASS WITH WARNINGS
+
+Node 24.18.0 and npm 11.16.0. The frontend clean install, dependency trees, both audits, lint, 19 frontend tests, 72 backend tests and production build passed. Neither audit reported vulnerabilities. Vite emitted a 348.48 kB entry and a separate 439.41 kB dashboard chunk. Backend code and configuration files were unchanged.
+
+Headless Chrome exercised the Express API on localhost port 5000 with temporary MongoDB data. Development used port 5173 and production preview used port 4173. A developer registered, created and edited an issue, searched, filtered, sorted, paged, viewed personal lists, posted a comment and restored the session on reload. An unrelated developer saw a denied edit route and received 403 on a direct status mutation. An administrator created through seed:admin signed in, changed priority and assigned work. The assignee started and resolved work. Unassigning during active work returned 409. The administrator reopened, started, resolved and reopened the issue, reviewed the timeline, confirmed deletion and saw the retained event. The developer feed excluded it. The test checked related comments were gone. Logout redirected protected navigation to login.
+
+At 1440, 1024, 768 and 390 CSS pixels, sampled layouts showed no document or main area horizontal overflow. Dark and light dashboards, the mobile drawer, profile, forms, charts, empty states and error screens are in [screenshots](screenshots/). Keyboard checks covered Escape, Shift+Tab and focus restoration. See [testing](TESTING.md) for reproduction steps.
+
+Negative tests covered whitespace-only comments, empty search, invalid issue routes, incorrect login (401), duplicate registration (409), invalid session (401) and a simulated connection failure. The focused deletion and authentication run completed successfully. All isolated databases were removed and test servers stopped. Independent developer review remains pending.
+
+The first sandboxed clean install failed with ENOTFOUND. An approved retry succeeded. npm warned that ESLint 9.39.5 is deprecated. Both dependency audits reported zero vulnerabilities at verification time.
+
+One extended Vite development run reached HTTP 429 on /api/issues and /api/auth/me after repeated hard navigations. The extended preview run also reached 429 on DELETE. The first live run completed the full workflow. Follow-up checks were split into smaller runs with the original rate limits enabled. An earlier preview attempt timed out on reload during comment submission. The original check could match unsaved textarea text. The updated check waits for rendered list content and the component cancels stale reads. Each attempt removed its own randomly named test database.
+
+The unavailable-API check simulates a network failure by aborting the browser request. Chrome viewport checks sample different screens at four sizes. They do not establish cross-browser or screen-reader conformance. The directory reads all pages, so very large teams may need a searchable server-side picker. Session storage is readable by JavaScript and logout only clears local state. No independent human sign-off has been recorded.
+
+---
+
+## Historical verification for Phases 1 and 1.5
 
 ## Phase 1.5 status
 

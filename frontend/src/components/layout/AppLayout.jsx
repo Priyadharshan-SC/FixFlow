@@ -37,6 +37,13 @@ export function AppLayout() {
     }
   }, [collapsed]);
 
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
   const pageTitle = resolvePageTitle(pathname);
 
   return (

@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-[var(--ff-accent)] text-white hover:bg-[var(--ff-accent-hover)] border border-transparent',
+    'bg-[var(--ff-primary)] text-white hover:bg-[var(--ff-accent-hover)] border border-transparent',
   secondary:
     'bg-[var(--ff-elevated)] text-[var(--ff-text)] hover:border-[var(--ff-border-strong)] border border-[var(--ff-border)]',
   ghost:

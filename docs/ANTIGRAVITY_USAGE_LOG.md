@@ -107,3 +107,25 @@ Record of genuine Antigravity-assisted engineering contributions beginning at Ph
 ### Independent developer verification still pending
 
 - Review uncommitted changes across Phases 1.5–5 before committing/merging, and approve Phase 6 after resolving the deferred `frontend` dependency lockfile carry-over.
+
+## Phase 6 attribution
+
+The supplied project brief identifies Antigravity as the development tool after Code0. The Phase 6 application and initial 16 tests were already in the checkout at 02d101a. No session transcript was available to identify which individual changes Antigravity authored.
+
+Codex completed this follow-up review, wrote the directory context, improved keyboard focus, contrast, dashboard loading, directory pagination and discussion refreshes, added three tests and prepared the verification documents. Independent developer review remains pending. Earlier Code0 and Antigravity records remain separate.
+
+## Phase 7 — Full-Stack Integration, Testing and Quality Assurance (Antigravity-assisted) · 16 December 2026
+
+- **Baseline, dependency & security QA:** Independently re-ran and recorded baseline `npm test` (`72` backend, `21` frontend), `lint`, `build`, clean `npm ci` + `npm ls --all` + `npm audit` (`0` vulnerabilities) across both packages, `.env` tracking verification, and `419`-snapshot secret scanning across tracked files, `frontend/dist/`, `gpt/phase-*`, and Git commit history (`0` private leaks).
+- **Diagnostics & DB hygiene:** Diagnosed Atlas TLS alert 80 (dynamic IPv4 allowlist block), verified live `{ ok: 1 }` ping once allowlisted, cleaned one stale `@browser.test` temporary admin account in `fixflow`, and verified all live suites in isolated test databases with strict cleanup.
+- **Live integration, HTTP 429 investigation, security & responsive verification:** Executed all 3 live Atlas integration suites, live `73`-request HTTP API contract/concurrency/latency/shutdown verification (`http.cjs`), live Chromium E2E across `5173` dev & `4173` preview (`focused.cjs`), simulated preview `429` `Retry-After` / network-failure recovery (`recovery.cjs`), and a focused Chromium + HTTP verification pass (`qa7_extra.cjs`) covering `1440x900`, `1024x768`, `768x1024`, `390x844` overflow checks, mobile drawer & modal fit, XSS literal escaping, disallowed CORS `403`, malformed JSON `400`, register role-spoof `400`, and malformed/`404` route UI states.
+- **Documentation & review package:** Corrected the `19` vs `21` frontend test count documentation discrepancy, authored [`docs/QA_REPORT.md`](QA_REPORT.md), updated `README.md` and `docs/*` while keeping Code0 and Codex attribution separate, and authored the 9-file Phase 7 review package under `gpt/phase-7/`.
+
+## Phase 8 — Finalization, Documentation & Assessment Submission (Antigravity-assisted) · 16 December 2026
+
+- **Public documentation & Code0 verification:** Inspected tracked `.code0/tasks/` records, sanitized public QA/verification docs (scrubbed workstation IP and isolated temp database identifiers and clarified that local timings are not production benchmarks), updated `.env.example` & `backend/.env.example` `CLIENT_URL` defaults to include `http://localhost:4173`, rewrote [`README.md`](../README.md) with Mermaid diagrams and verified screenshots, refined [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) (`7` Mermaid diagrams) and [`docs/API_DOCUMENTATION.md`](API_DOCUMENTATION.md), and authored [`docs/DEMO_SCRIPT.md`](DEMO_SCRIPT.md), [`docs/DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md), [`docs/SUBMISSION_CHECKLIST.md`](SUBMISSION_CHECKLIST.md), and gitignored `gpt/phase-8/` (9 review files).
+- **Pre-publication security & verification:** Audited `23` screenshots in `docs/screenshots/`, verified `.env`/`.gitignore` exclusions (`git diff --check` exit `0`), ran Section 17 automated/build/audit verification (`72` backend + `21` frontend tests, lint, build, `npm ls --all`, `0` audit vulnerabilities), and prepared safe Git publication commands without committing or pushing prematurely.
+
+### Independent developer verification still pending
+
+- Execute the 20-item runtime verification checklist and confirm Atlas credential rotation inside [`docs/SUBMISSION_CHECKLIST.md`](SUBMISSION_CHECKLIST.md), record the walkthrough video, approve Git staging/publication, and submit externally.

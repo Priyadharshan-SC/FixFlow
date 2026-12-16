@@ -29,6 +29,21 @@ describe('Comments, Activity Timeline, and Dashboard UI components', () => {
     vi.clearAllMocks();
   });
 
+  it('cancels the initial list request when a posted comment refreshes the discussion', async () => {
+    const user = userEvent.setup();
+    let initialSignal;
+    commentsApi.listCommentsApi.mockImplementationOnce((_, __, { signal }) => {
+      initialSignal = signal;
+      return new Promise(() => {});
+    }).mockResolvedValueOnce({ comments: [{ id: 'posted', content: 'Saved reply' }] });
+    commentsApi.addCommentApi.mockResolvedValueOnce({ id: 'posted' });
+    render(<ToastProvider><CommentsSection issueId="example" /></ToastProvider>);
+    await user.type(screen.getByLabelText('Add comment'), 'Saved reply');
+    await user.click(screen.getByRole('button', { name: 'Comment' }));
+    expect(await screen.findByText('Saved reply', { selector: 'p' })).toBeVisible();
+    expect(initialSignal.aborted).toBe(true);
+  });
+
   it('validates comments, preserves input on failure, clears on success, and renders plain text safely', async () => {
     const user = userEvent.setup();
     const issueId = '670000000000000000000055';

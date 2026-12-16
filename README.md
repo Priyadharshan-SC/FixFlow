@@ -1,160 +1,355 @@
-# FixFlow
+# FixFlow — Developer Issue and Incident Management Platform
 
-FixFlow is a MERN-stack issue and incident management platform (MongoDB, Express, React, Node.js) built for software development teams.
+FixFlow is a full-stack MERN application that helps development teams report, assign, track, and resolve software issues through structured workflows, role-based permissions, collaborative discussions, and auditable activity history.
 
-**Current status:** Phase 1 (Project Initialization), Phase 1.5 (Security Remediation), Phase 2 (Backend Foundation), Phase 3 (Database and Authentication), Phase 4 (Issue Management), and **Phase 5 (Comments, Activity History, and Dashboard Statistics)** are **complete and verified (PASS)**. All `72/72` automated backend tests, all three live MongoDB Atlas integration suites (`test:integration`, `test:integration:issues`, `test:integration:collaboration` including real rollback & concurrency tests), live `npm --prefix backend start` HTTP checks across all Phase 2–5 endpoints, live `SIGINT` graceful shutdown, `npm ci`, and security audits (`0` vulnerabilities) pass. Backend business functionality is complete; Phase 6 (Frontend UI) arrives next after resolving the deferred frontend `npm ls` lockfile mismatch.
+---
 
-> **Carry-over note from Phase 1.5:** `npm --prefix backend ls --all` (`exit 0`) and both `npm audit` checks (`0` vulnerabilities, `exit 0`) pass. `npm --prefix frontend ls --all` still exits `1` due to an unresolved Phase 1.5 lockfile mismatch on `react-router@7.18.7` (intentionally untouched; deferred until before Phase 6).
+## Project Overview
 
-## Technology stack
+- **Problem:** Ad-hoc issue tracking via chat or spreadsheets loses ownership, lets invalid status changes slip through, and leaves teams without reliable visibility into open incidents or resolution history.
+- **Intended Users:** Software engineering teams operating with two clear roles: **Administrators** (triage leads / engineering managers) and **Developers** (issue reporters and assignees).
+- **Proposed Solution:** A full-stack issue management platform combining an Express + Mongoose REST API, MongoDB multi-document transactions, Zod schema validation, JWT authentication, and a responsive React workspace.
+- **Value:** Enforces role and resource-level rules server-side, maintains atomic consistency between issue updates/comments and activity logs, and surfaces actionable team and personal telemetry on a clean dashboard.
 
-| Layer | Technology |
+---
+
+## Key Features
+
+- **Secure Registration & Login:** Public developer self-registration and login backed by `bcryptjs` (`12` rounds, `8`–`72` UTF-8 byte checks) and signed `HS256` JWTs.
+- **Administrator & Developer Roles:** Server-enforced RBAC separating admin triage capabilities from developer execution, plus secure CLI admin seeding (`npm --prefix backend run seed:admin`).
+- **Issue Creation & Management:** Cryptographically random human-readable IDs (`FF-XXXXXXXX`), priority levels (`Low`, `Medium`, `High`, `Critical`), and ownership-aware editing.
+- **Developer Assignment:** Admins can search, assign, reassign, or clear assignees (`open` issues only for unassignment) using a live developer directory.
+- **Controlled Status Transitions:** Validated state machine (`Open → In Progress → Resolved`, with admin-only `Resolved → Open` reopening).
+- **Search, Filtering & Sorting:** Literal escaped search (`issueId`, title, description), multi-filter status/priority/assignee/reporter queries, explicit boolean `assignedToMe`/`reportedByMe`, and business-severity priority sorting.
+- **Server-Side Pagination:** Standardized pagination metadata (`page`, `limit`, `totalItems`, `totalPages`, `hasNextPage`, `hasPreviousPage`) across issues, comments, timelines, and developer lookups.
+- **Comments:** Immutable team discussion threads across `open`, `in_progress`, and `resolved` issues rendered safely as plain text.
+- **Activity Timeline:** Application-level audit feed tracking 10 controlled lifecycle events with expandable field diffs (`title`/`description`), actor details, and timestamps.
+- **Dashboard Statistics:** Single-pipeline MongoDB `$group` aggregation displaying team overview counts, resolution rate, status donut chart, priority breakdown bar chart, personal workload, and role-filtered recent activity.
+- **Responsive Design:** Desktop collapsible sidebar, mobile navigation drawer (`390px`–`1440px`), keyboard-trapped modals (`Escape` / `Shift+Tab`), and overflow-free layouts.
+- **Dark & Light Themes:** Linear-inspired dark workspace by default with persistent light theme switching.
+
+---
+
+## Engineering Highlights
+
+- **Modular Frontend & Backend Architecture:** Pure Express factory (`createApp`) decoupled from database/HTTP startup (`startServer`); React SPA layered across API modules, Context providers, hooks, reusable UI primitives, and lazy-loaded dashboard charts (`React.lazy`).
+- **Strict Input Validation:** Centralized Zod v4 environment validation (`env.js`) and strict `.strict()` request validators rejecting mass assignment, unexpected query fields, NoSQL operators, invalid booleans (`"false"` never coerced to `true`), and out-of-range offsets.
+- **Resource-Level Authorization:** Every protected request re-fetches the database user so role revocations apply immediately, while service queries restrict edits/transitions by ownership and assignment.
+- **MongoDB Multi-Document Transactions (`runInTransaction`):** All mutations and related `ActivityLog` writes run sequentially inside `session.withTransaction()` without falling back to non-transactional writes.
+- **Transaction Rollback Verification:** Verified both through mocked session unit tests and live MongoDB Atlas rollback integration tests (Tests A, B, and C).
+- **Concurrent Comment / Deletion Protection:** `addComment` increments hidden `Issue.commentRevision` inside its transaction while `deleteIssue` deletes via `findOneAndDelete` inside its transaction, forcing replica-set write-conflict serialization so concurrent comments and deletions cannot leave orphaned active comments.
+- **Atomic Conditional Updates:** Edit, assign, and status updates execute conditional `findOneAndUpdate` preconditions returning HTTP `409 Conflict` when state shifts mid-flight.
+- **Application-Level Activity History:** Append-only `ActivityLog` model captures 10 lifecycle events and retains minimal `issue_deleted` tombstones (hidden from developers, unlinked for admins). *(Note: this provides application-level audit traceability rather than immutable cryptographic or external compliance logging.)*
+- **Single-Pipeline Dashboard Aggregation:** Computes team overview, priority distribution, and user-scoped counts in one MongoDB `$group` pass.
+- **Request Cancellation:** `AbortController` hooks in issue explorer, issue detail, comments, activity timeline, developer directory, and dashboard discard superseded responses cleanly on navigation or rapid refreshes.
+- **Dependency Reproducibility:** Clean `npm ci`, valid `npm ls --all` trees, and `0` audit vulnerabilities verified across both `backend/` and `frontend/`.
+- **Automated & Live Integration Testing:** `93` automated unit/API/UI tests (`72` backend + `21` frontend) paired with `3` live MongoDB Atlas integration suites and live headless Chromium E2E checks.
+
+---
+
+## Screenshots
+
+Selected views captured in dark, light, and mobile layouts (`docs/screenshots/`):
+
+| Dashboard (Dark Theme) | All Issues & Filtering |
 | --- | --- |
-| Backend | Node.js (`v24.18.0`), Express `4.22.3` (ES modules), Mongoose `9.13.6` (`kareem` `3.4.1`, `mongodb` `7.9.1`), Zod `4.6.7`, bcryptjs `2.4.3`, jsonwebtoken `9.0.3`, dotenv `16.6.1`, Helmet `8.3.1`, CORS `2.8.6`, Morgan `1.12.1`, Express Rate Limit `7.5.1` |
-| Frontend | React `18.3.1`, Vite `8.4.3`, `@vitejs/plugin-react` `5.2.0`, React Router DOM `7.18.7`, Axios `1.22.0`, Lucide React `0.400.0` (Phase 1 scaffold kept) |
-| Database | MongoDB Atlas (`User`, `Issue`, `Comment`, and `ActivityLog` models implemented with replica-set multi-document transactions) |
-| Testing | Built-in Node.js test runner (`node:test`) |
+| ![FixFlow Dashboard](docs/screenshots/02-dashboard.png) | ![All Issues List](docs/screenshots/03-issues.png) |
 
-## Project structure
+| Create Issue Form | Admin Assignment & Workflow |
+| --- | --- |
+| ![Create Issue](docs/screenshots/06-create.png) | ![Admin Assignment](docs/screenshots/04-detail.png) |
+
+| Comments & Activity Timeline | Dashboard (Light Theme) |
+| --- | --- |
+| ![Discussion & Activity](docs/screenshots/05-comments.png) | ![Light Theme Dashboard](docs/screenshots/07-light.png) |
+
+| Mobile Responsive Dashboard (`390px`) | Full Gallery |
+| --- | --- |
+| ![Mobile Layout](docs/screenshots/08-mobile.png) | Browse all **23** sanitized verification screenshots inside [`docs/screenshots/`](docs/screenshots/). |
+
+---
+
+## Technology Stack
+
+| Layer | Technologies & Installed Versions |
+| --- | --- |
+| **Frontend** | React `18.3.1`, React DOM `18.3.1`, Vite `8.4.3`, `@vitejs/plugin-react` `5.2.0`, React Router DOM `7.18.7`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), Axios `1.22.0`, Lucide React `0.400.0`, Recharts `3.11.3` |
+| **Backend** | Node.js `v24.18.0`, Express `4.22.3` (ES modules), Morgan `1.12.1`, Helmet `8.3.1`, CORS `2.8.6`, Express Rate Limit `7.5.1`, dotenv `16.6.1` |
+| **Database** | MongoDB Atlas (3-node replica set), Mongoose `9.13.6` (`mongodb` driver `7.9.1`, `kareem` `3.4.1`) |
+| **Authentication** | `jsonwebtoken` `9.0.3` (`HS256`), `bcryptjs` `2.4.3` (`12` salt rounds) |
+| **Validation** | Zod `4.6.7` (`backend/src/config/env.js` & `backend/src/validators/*`) + client validation in `frontend/src/utils/validation.js` |
+| **Testing & Lint** | Native Node.js test runner (`node:test`), Vitest `5.1.2`, Testing Library (`@testing-library/react` `16.3.3`), ESLint `9.39.5`, Playwright Core + Chromium (QA automation) |
+
+---
+
+## Architecture
+
+### System Request Flow
+
+```mermaid
+flowchart LR
+  U["Browser (React 18 + Vite)"] -->|"Bearer JWT + JSON via Axios"| E["Express App (app.js)"]
+  E -->|"Helmet, CORS, Morgan, JSON 1MB"| RL["/api Rate Limiter (100/15m; /api/health exempt)"]
+  RL --> R["Express Routers"]
+  R --> MW["Authenticate (JWT + Live DB User) -> Authorize -> Zod Validate"]
+  MW --> C["Controllers"]
+  C --> S["Services (Atomic Preconditions + runInTransaction)"]
+  S --> M["Mongoose Models"]
+  M --> DB[("MongoDB Atlas Replica Set")]
+```
+
+### Transactional Data Model
+
+```mermaid
+erDiagram
+  USER ||--o{ ISSUE : "reports / assigned"
+  USER ||--o{ COMMENT : "authors"
+  USER ||--o{ ACTIVITY_LOG : "performs"
+  ISSUE ||--o{ COMMENT : "receives (commentRevision lock)"
+  ISSUE ||--o{ ACTIVITY_LOG : "records (retained tombstone on delete)"
+  COMMENT ||--o| ACTIVITY_LOG : "referenced by comment_added"
+```
+
+Every `Issue` or `Comment` write shares a MongoDB `ClientSession` (`runInTransaction`) with its `ActivityLog` entry. Deleting an issue removes the `Issue` and all `Comment` documents atomically while preserving audit history with a minimal `issue_deleted` tombstone. Detailed diagrams live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Project Structure
 
 ```text
 FixFlow/
+├── .code0/tasks/                  Tracked Code0 phase task records
 ├── backend/
-│   ├── scripts/
-│   │   └── seedAdmin.js          Secure CLI script for admin account creation
+│   ├── scripts/seedAdmin.js       Secure interactive/env administrator seed CLI
 │   ├── src/
-│   │   ├── config/
-│   │   │   ├── database.js       Mongoose connection lifecycle & readiness tracking
-│   │   │   └── env.js            dotenv + Zod v4 env validation
-│   │   ├── constants/
-│   │   │   ├── activity.constants.js Activity action types & comment/activity/dashboard limits
-│   │   │   └── issue.constants.js    Status/priority enums, ranking, pagination & workflow
-│   │   ├── controllers/
-│   │   │   ├── activity.controller.js
-│   │   │   ├── auth.controller.js
-│   │   │   ├── comment.controller.js
-│   │   │   ├── dashboard.controller.js
-│   │   │   ├── health.controller.js
-│   │   │   ├── issue.controller.js
-│   │   │   └── user.controller.js
-│   │   ├── middleware/
-│   │   │   ├── authenticate.js       Bearer JWT verification & live DB user lookup
-│   │   │   ├── authorize.js          Role-based access control middleware
-│   │   │   ├── errorHandler.js       Centralized production-safe error handler
-│   │   │   ├── notFound.js           404 forwarding middleware
-│   │   │   ├── rateLimiter.js        General API + stricter register/login limiters
-│   │   │   └── validate.js           Strict Zod body/params/query validation middleware
-│   │   ├── models/
-│   │   │   ├── ActivityLog.js        Append-only audit trail schema & safe formatters
-│   │   │   ├── Comment.js            Immutable team comment schema & author formatter
-│   │   │   ├── Issue.js              Mongoose Issue model (issueId, hidden commentRevision, indexes)
-│   │   │   └── User.js               Mongoose User model
-│   │   ├── routes/
-│   │   │   ├── activity.routes.js    GET /api/issues/:id/activity
-│   │   │   ├── auth.routes.js        /api/auth/{register,login,me}
-│   │   │   ├── comment.routes.js     POST/GET /api/issues/:id/comments
-│   │   │   ├── dashboard.routes.js   GET /api/dashboard/{stats,activity}
-│   │   │   ├── health.routes.js      GET /api/health
-│   │   │   ├── issue.routes.js       /api/issues/* CRUD, assignment & status routes
-│   │   │   └── user.routes.js        GET /api/users/developers (admin-only)
-│   │   ├── services/
-│   │   │   ├── activity.service.js   Validated activity writer & timeline queries
-│   │   │   ├── auth.service.js
-│   │   │   ├── comment.service.js    Transactional comments & parent write-lock contention
-│   │   │   ├── dashboard.service.js  Aggregation stats & role-filtered recent activity
-│   │   │   ├── issue.service.js      Transactional issue CRUD, workflow & retention
-│   │   │   └── user.service.js       Developer directory query service
-│   │   ├── utils/
-│   │   │   ├── ApiError.js
-│   │   │   ├── ApiResponse.js
-│   │   │   ├── asyncHandler.js
-│   │   │   ├── gracefulShutdown.js
-│   │   │   ├── issueId.js            Cryptographic FF-XXXXXXXX ID generator
-│   │   │   ├── jwt.js
-│   │   │   ├── password.js
-│   │   │   ├── regex.js              Literal regex escaping for safe text searches
-│   │   │   └── transaction.js        MongoDB session.withTransaction helper & binders
-│   │   ├── validators/
-│   │   │   ├── activity.validator.js
-│   │   │   ├── auth.validator.js
-│   │   │   ├── comment.validator.js
-│   │   │   ├── dashboard.validator.js
-│   │   │   └── issue.validator.js    Strict body, params & query schemas
-│   │   ├── app.js                    Test-friendly Express configuration (phase 5)
-│   │   └── index.js                  Startup, DB connection, HTTP listen & signals
-│   ├── tests/
-│   │   ├── activity.test.js
-│   │   ├── app.test.js
-│   │   ├── auth.integration.test.js
-│   │   ├── auth.test.js
-│   │   ├── authorization.test.js
-│   │   ├── collaboration.integration.test.js
-│   │   ├── comment.test.js
-│   │   ├── dashboard.test.js
-│   │   ├── env.test.js
-│   │   ├── issue.api.test.js
-│   │   ├── issue.authorization.test.js
-│   │   ├── issue.integration.test.js
-│   │   ├── issue.model.test.js
-│   │   ├── issue.workflow.test.js
-│   │   ├── shutdown.test.js
-│   │   ├── transaction.test.js
-│   │   └── user.test.js
+│   │   ├── config/                env.js (Zod validation), database.js (Mongoose lifecycle)
+│   │   ├── constants/             issue.constants.js, activity.constants.js
+│   │   ├── controllers/           health, auth, issue, user, comment, activity, dashboard
+│   │   ├── middleware/            authenticate, authorize, validate, rateLimiter, notFound, errorHandler
+│   │   ├── models/                User, Issue, Comment, ActivityLog
+│   │   ├── routes/                health, auth, issue, user, comment, activity, dashboard
+│   │   ├── services/              Business logic, atomic updates & multi-document transactions
+│   │   ├── utils/                 ApiError, ApiResponse, asyncHandler, jwt, password, issueId, regex, transaction, gracefulShutdown
+│   │   ├── validators/            Strict Zod schemas (auth, issue, comment, activity, dashboard)
+│   │   ├── app.js                 Testable Express configuration factory
+│   │   └── index.js               DB connect, HTTP startup & SIGINT/SIGTERM shutdown
+│   ├── tests/                     14 automated unit/API tests + 3 live Atlas integration suites
 │   ├── .env.example
 │   ├── package.json
 │   └── package-lock.json
-├── frontend/                     Vite + React scaffold (untouched)
-├── docs/                         Architecture, API, Testing, Logs, Verification
-├── .env.example                  Root environment overview (placeholders only)
-└── .gitignore                    Excludes node_modules/, .env*, dist/, gpt/
+├── frontend/
+│   ├── src/
+│   │   ├── api/                   Axios client + modular API wrappers
+│   │   ├── components/            ui/, layout/, auth/, dashboard/, issues/, comments/, activity/
+│   │   ├── constants/             Status/priority & activity metadata
+│   │   ├── context/               AuthContext, ThemeContext, ToastContext
+│   │   ├── hooks/                 useAuth, useDebounce, useDeveloperDirectory, useDialogFocus, useTheme
+│   │   ├── pages/                 Login, Register, Dashboard, All Issues, My Issues, Create, Detail, Edit, Activity, Profile, NotFound
+│   │   ├── routes/                AppRoutes (React.lazy Dashboard), ProtectedRoute, PublicRoute
+│   │   ├── styles/globals.css     Tailwind CSS v4 theme tokens (dark-first + light)
+│   │   └── utils/                 permissions, formatters, errors (Retry-After), validation
+│   ├── tests/                     7 Vitest + Testing Library test files (21 tests)
+│   ├── .env.example
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.js
+├── docs/                          Architecture, API, QA Report, Testing, Logs, Demo & Learning Guides
+├── .env.example                   Combined environment overview (placeholders only)
+└── .gitignore                     Excludes node_modules/, .env*, dist/, gpt/, *.log
 ```
 
-Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+---
 
-## Installation and setup
+## Getting Started
 
-Prerequisites: Node.js (`v24.18.0` or compatible per `engines`), npm, Git, and MongoDB Atlas (or local MongoDB).
+### Prerequisites
 
-### Backend environment & tests
+- **Node.js:** `v24.18.0` (satisfies backend `>=18.0.0` and frontend `^20.19.0 || ^22.13.0 || >=23.5.0`)
+- **npm:** `11.16.0` (or npm `>=10`)
+- **Database:** MongoDB Atlas cluster (recommended) or local replica-set MongoDB deployment (*single-node standalone MongoDB without replica set enabled cannot run multi-document transactions*)
+- **Git**
+
+### 1. Clone and Install Dependencies
 
 ```powershell
-Copy-Item backend\.env.example backend\.env
-# Configure MONGO_URI and a 32+ byte random JWT_SECRET inside backend/.env
+git clone https://github.com/priyadharshan-sc/fixflow.git
+cd fixflow
 
 npm --prefix backend ci
-npm --prefix backend test
-npm --prefix backend run test:integration
-npm --prefix backend run test:integration:issues
-npm --prefix backend run test:integration:collaboration
-npm --prefix backend start
+npm --prefix frontend ci
 ```
 
-### Secure administrator creation
+### 2. Configure Environment Files
+
+Copy the example templates in PowerShell (never commit `.env` files):
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+Generate a cryptographically random `JWT_SECRET` locally and paste it **only into `backend/.env`**:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+**`backend/.env` variables:**
+
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=<your-mongodb-connection-string>
+JWT_SECRET=<secure-random-secret>
+JWT_EXPIRES_IN=1h
+CLIENT_URL=http://localhost:5173,http://localhost:4173
+```
+
+- `MONGO_URI`: Valid `mongodb://` or `mongodb+srv://` replica-set connection string. In MongoDB Atlas **Security → Network Access**, allowlist your current IP address (or use the standard `mongodb://` seedlist format if `mongodb+srv://` encounters Windows local DNS SRV resolution issues).
+- `JWT_SECRET`: Required (`>= 32` bytes, placeholder values rejected).
+- `JWT_EXPIRES_IN`: Duration between `60s` and `30d` (default `1h`).
+- `CLIENT_URL`: Comma-separated explicit origins allowed by CORS (`http://localhost:5173` for dev, `http://localhost:4173` for Vite preview).
+
+**`frontend/.env` variables:**
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+### 3. Seed an Administrator (Optional / Recommended)
+
+Public registration (`POST /api/auth/register` or `/register`) always creates a **Developer** account. Administrators are provisioned solely via the CLI seed script (`backend/scripts/seedAdmin.js`), which prompts interactively with masked password input (or reads temporary `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` environment variables in non-TTY terminals) and rejects CLI password flags:
 
 ```powershell
 npm --prefix backend run seed:admin
 ```
 
-See [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) for all endpoints (`GET /`, `/api/health`, `/api/auth/*`, `/api/issues/*`, `/api/users/developers`, `/api/dashboard/*`).
+*(Note: No hardcoded default administrator password exists in the repository; existing developer accounts cannot be self-promoted.)*
 
-### Frontend setup
+### 4. Start the Application
+
+Open two terminals from the repository root:
+
+**Terminal 1 — Backend API (`http://localhost:5000`):**
 
 ```powershell
-Copy-Item frontend\.env.example frontend\.env
-npm --prefix frontend run dev
-npm --prefix frontend run build
+npm --prefix backend start
 ```
 
-## Development roadmap
+Expected startup output:
+```text
+[database] MongoDB connection established
+[server] FixFlow backend (Phase 5) listening on port 5000 in development mode
+```
 
-1. **Phase 1 — Project Initialization** ✅ Complete.
-2. **Phase 1.5 — Security Remediation & Final Verification** ✅ Backend passed (uncommitted; frontend `npm ls` carry-over deferred before Phase 6).
-3. **Phase 2 — Backend Foundation** ✅ Complete & live verified.
-4. **Phase 3 — Database Models and Authentication** ✅ Complete & live verified (`PASS`).
-5. **Phase 4 — Issue Management** ✅ Complete & live verified (`PASS`).
-6. **Phase 5 — Comments and Activity History** ✅ Complete & live verified (`PASS`): `Comment` and append-only `ActivityLog` models, 10 lifecycle events, multi-document transactions (`runInTransaction`), parent `commentRevision` concurrency protection, retained deletion audit policy, team/personal dashboard statistics & recent activity feed, `72/72` automated tests, and live Atlas rollback & concurrency verification.
-7. **Phase 6 — Frontend Development**: Resolve `frontend` lockfile carry-over, build UI pages, routing, and API integration.
-8. **Phase 7 — Integration and Testing**: End-to-end verification and test coverage.
-9. **Phase 8 — Finalization and Submission**: Final polish, documentation audit, and submission prep.
+Verify health endpoint: `GET http://localhost:5000/api/health` → HTTP `200` (`status: "healthy"`, `database: "connected"`).
 
-History and verification records live in [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md) and [`docs/FINAL_VERIFICATION.md`](docs/FINAL_VERIFICATION.md). AI tool usage is documented separately in [`docs/CODE0_USAGE_LOG.md`](docs/CODE0_USAGE_LOG.md) and [`docs/ANTIGRAVITY_USAGE_LOG.md`](docs/ANTIGRAVITY_USAGE_LOG.md).
+**Terminal 2 — Frontend Dev Server (`http://localhost:5173`):**
+
+```powershell
+npm --prefix frontend run dev
+```
+
+**Production Build & Local Preview (`http://localhost:4173`):**
+
+```powershell
+npm --prefix frontend run build
+npm --prefix frontend run preview
+```
+
+When testing the production preview against the local backend, ensure `http://localhost:4173` is listed in `CLIENT_URL` inside `backend/.env`.
+
+**Common Startup Issues:**
+- *Atlas `MongooseServerSelectionError` / TLS Alert 80:* Allowlist your current public IPv4 in MongoDB Atlas Network Access.
+- *CORS error from port `4173`:* Add `http://localhost:4173` to `CLIENT_URL` in `backend/.env`.
+- *Startup `Environment validation failed`:* Ensure `MONGO_URI` is set and `JWT_SECRET` is a `>= 32`-byte non-placeholder string.
+
+---
+
+## User Roles and Issue Workflow
+
+### Role Permissions Matrix
+
+| Action | Administrator | Developer |
+| --- | --- | --- |
+| Public self-registration | Not allowed (uses `seed:admin`) | Allowed (`role: developer`) |
+| View, create, search, filter, comment | Any issue | Any issue |
+| Edit `title` and `description` | Any issue | Own `open` issues only |
+| Edit `priority` after creation | Any issue | Not allowed |
+| Assign / reassign / clear assignee | Allowed (`clear` while `open` only) | Not allowed |
+| Transition `open → in_progress → resolved` | Any assigned issue | Assigned issues only |
+| Reopen `resolved → open` | Allowed | Not allowed |
+| Delete issue & view deletion tombstones | Allowed | Not allowed |
+| Access Developer Directory | Allowed (`/api/users/developers`) | Not allowed (`403`) |
+
+### Issue Lifecycle State Machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open : "Issue created (unassigned)"
+  Open --> InProgress : "Assigned developer or Admin starts work"
+  InProgress --> Resolved : "Assigned developer or Admin resolves (sets resolvedAt)"
+  Resolved --> Open : "Admin only reopens (clears resolvedAt, keeps assignee)"
+```
+
+- **Assignment Prerequisite:** Moving an issue from `Open` to `In Progress` requires a non-null developer `assignee` (`409 Conflict` if unassigned).
+- **Protected Unassignment:** Clearing an assignee (`assigneeId: null`) is only allowed while status is `Open` (`409` once `In Progress` or `Resolved`).
+
+---
+
+## Testing
+
+| Suite / Verification | Command | Coverage & Latest Result |
+| --- | --- | --- |
+| **Backend Automated Tests** | `npm --prefix backend test` | **72/72 tests passed across 28 suites** (mocked repositories/sessions) |
+| **Frontend Automated Tests** | `npm --prefix frontend test` | **21/21 tests passed across 7 files** (Vitest + Testing Library, mocked APIs) |
+| **ESLint & Production Build** | `npm --prefix frontend run lint` & `run build` | Exit `0`, Vite `v8.4.3` bundle clean |
+| **Dependency Reproducibility** | `npm --prefix backend ci`, `ls --all`, `audit` (and `frontend`) | Exit `0` across all checks, **0 vulnerabilities** (`eslint@9.39.5` upstream deprecation notice noted) |
+| **Live Atlas Integration Suites** | `npm --prefix backend run test:integration` (`:issues`, `:collaboration`) | All **3 suites passed** (live pings, indexes, RBAC, rollback Tests A–C, concurrency Test D ×3 rounds, cleanup) |
+| **Live HTTP & Headless Chrome E2E** | `gpt/qa7/http.cjs`, `focused.cjs`, `recovery.cjs` | Verified `73`-request live HTTP + `SIGINT` shutdown, `73`-request dual-mode E2E (`5173`/`4173`), simulated `429` `Retry-After` recovery, responsive viewports (`1440`–`390`), XSS/CORS checks |
+
+Details live in [`docs/TESTING.md`](docs/TESTING.md), [`docs/QA_REPORT.md`](docs/QA_REPORT.md), and [`docs/FINAL_VERIFICATION.md`](docs/FINAL_VERIFICATION.md).
+
+---
+
+## AI-Assisted Development
+
+Genuine AI assistance across FixFlow is tracked strictly per tool without overwriting prior records:
+
+- **Code0 (Phases 1 & 1.5):** Used for project initialization, backend/frontend dependency scaffolding, `.gitignore` and `.env.example` setup, initial security audits, dependency remediation planning, and initial lockfile correction attempts (documented with tracked `.code0/tasks/` references in [`docs/CODE0_USAGE_LOG.md`](docs/CODE0_USAGE_LOG.md)). *Phase 1.5 left minor transitive metadata carry-overs later resolved cleanly with official `npm install`/`npm ci` in Phases 3 and 6.*
+- **Antigravity (Phases 2, 3, 4, 5, 7 & 8):** Implemented backend architecture, authentication/RBAC, issue lifecycle, comments/activity/transactions/dashboard stats, full-stack Phase 7 QA & live Atlas testing, and Phase 8 documentation/submission packaging ([`docs/ANTIGRAVITY_USAGE_LOG.md`](docs/ANTIGRAVITY_USAGE_LOG.md)).
+- **Codex (Phase 6 Follow-Up):** Reviewed the Phase 6 frontend baseline, added lazy dashboard bundle splitting, `Retry-After` exposure/recovery, modal focus management, stale comment request cancellation, paginated developer directory context, contrast improvements, verification screenshots, and expanded frontend Vitest coverage ([`docs/ANTIGRAVITY_USAGE_LOG.md`](docs/ANTIGRAVITY_USAGE_LOG.md)).
+
+---
+
+## Known Limitations
+
+- `sessionStorage` access tokens (`1h` expiry) are readable by same-origin scripts (mitigated by strict plain-text JSX rendering) and logout clears browser state without server-side token blacklisting.
+- High-volume multi-tab automation from one IP can hit the `100 req / 15m` `/api/*` rate limit (`429`); standard single-user workflows remain well under quota and `Retry-After` countdown recovery handles throttling cleanly.
+- Offset pagination (`MAX_OFFSET = 10000`) and escaped regex search fit team-scale datasets; Atlas Search and cursor pagination are recommended at larger scale.
+- Live browser checks sampled headless Chromium (`390px`–`1440px`); non-Chromium engines and assistive screen readers were not verified.
+- Prior Atlas password rotation (from early setup templates) remains developer-controlled.
+
+---
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System design, data models, transactions, concurrency & Mermaid diagrams
+- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — Complete REST API specification & error envelopes
+- [`docs/QA_REPORT.md`](docs/QA_REPORT.md) — Phase 7 end-to-end QA report, security audit & responsive findings
+- [`docs/TESTING.md`](docs/TESTING.md) — Automated, integration & manual verification guides
+- [`docs/FINAL_VERIFICATION.md`](docs/FINAL_VERIFICATION.md) — Phase-by-phase verified execution logs
+- [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md) — Chronological implementation history (Phases 1–8)
+- [`docs/CODE0_USAGE_LOG.md`](docs/CODE0_USAGE_LOG.md) — Genuine Phase 1 / 1.5 Code0 evidence log
+- [`docs/ANTIGRAVITY_USAGE_LOG.md`](docs/ANTIGRAVITY_USAGE_LOG.md) — Antigravity & Codex activity logs
+- [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) — Technical & interview study guide + 30 Q&As
+- [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — 3–5 minute video walkthrough script
+- [`docs/SUBMISSION_CHECKLIST.md`](docs/SUBMISSION_CHECKLIST.md) — Final pre-submission & independent verification checklist
+
+---
+
+## Author
+
+**Priyadharshan S.**
+
+B.E. Computer Science and Engineering (AI & ML)

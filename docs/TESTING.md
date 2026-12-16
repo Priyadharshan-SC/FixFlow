@@ -60,3 +60,52 @@ Start with `npm --prefix backend start`, probe all live Phase 2–5 endpoints (`
 ## Recorded results
 
 Actual executed outputs and exit codes live in [`docs/FINAL_VERIFICATION.md`](FINAL_VERIFICATION.md).
+
+## Phase 6 checks
+
+Use Node 24 with npm 11 from the repository root. Start the API with `npm --prefix backend start` and Vite with `npm --prefix frontend run dev` in separate terminals. Check /api/health on port 5000. Use a dedicated test database and a temporary administrator created through `npm --prefix backend run seed:admin`. Allow the exact frontend origin in CLIENT_URL. Preview uses localhost port 4173 and development uses 5173.
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend ls --all
+npm --prefix frontend audit
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix backend test
+npm --prefix backend ls --all
+npm --prefix backend audit
+npm --prefix frontend run preview
+```
+
+Vitest and Testing Library use mocked API calls. Following Codex's follow-up additions (`tests/directory.test.js` and `tests/dialog.test.jsx` plus regression cases in `auth.test.jsx`, `collaboration.test.jsx`, and `issues.test.jsx`), the frontend suite contains **21 tests across 7 files** (`permissions`: 3, `directory`: 1, `utils`: 4, `dialog`: 1, `issues`: 4, `collaboration`: 4, `auth`: 4; earlier Phase 6 notes recorded `19`). The Node regression suite has **72 tests across 28 suites**.
+
+For a live check, register two developers in separate browser contexts. Create two issues. Edit an open report, filter it, set limit=1 and check the next page. Add a comment and wait for it in the rendered list before reloading. Check a second developer cannot edit it. As an administrator change priority, assign the first developer, then let that developer start and resolve the issue. Reopen it, check history, confirm deletion and compare activity feeds. Test invalid credentials, duplicate registration, a malformed token, empty search, invalid id, unavailable API and a conflicting unassignment. Check logout and protected redirects. Clean up the isolated test data.
+
+Review [verification results](FINAL_VERIFICATION.md), [QA report](QA_REPORT.md), and [screenshots](screenshots/).
+
+## Phase 7 full-stack QA verification
+
+Phase 7 combined automated regression, clean installation reproducibility, secret/history scanning, live Atlas integration suites, live HTTP concurrency/contract/latency verification, and headless Chromium E2E testing across both Vite dev (`5173`) and preview (`4173`):
+
+```powershell
+# Automated & dependency reproducibility
+npm --prefix backend ci
+npm --prefix frontend ci
+npm --prefix backend test
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run build
+npm --prefix backend ls --all
+npm --prefix frontend ls --all
+npm --prefix backend audit
+npm --prefix frontend audit
+
+# Live MongoDB Atlas integration suites (isolated test data / cleanup enforced)
+npm --prefix backend run test:integration
+npm --prefix backend run test:integration:issues
+npm --prefix backend run test:integration:collaboration
+```
+
+- **Secret & environment checks:** Verified `.env` exclusion (`git check-ignore`, `git ls-files`), `frontend/dist/` bundle scan, `gpt/phase-*` scan, and full Git commit history scan across `409` text snapshots (`0` private secrets exposed).
+- **Live E2E & recovery:** Exercised full 3-actor E2E workflows (`73` API calls, `0` rate-limit hits, `0` console/page errors), live HTTP API & concurrency contract verification (`73` requests + `SIGINT` shutdown), preview simulated HTTP `429` `Retry-After` / network-failure recovery, XSS literal escaping, disallowed CORS `403` rejection, malformed JSON `400`, role-spoof rejection `400`, and responsive viewports (`1440x900`, `1024x768`, `768x1024`, `390x844`) with zero horizontal overflow. See [`docs/QA_REPORT.md`](QA_REPORT.md).

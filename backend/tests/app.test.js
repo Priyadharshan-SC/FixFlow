@@ -177,9 +177,11 @@ describe('Express application (mocked database state, no live DB)', () => {
       const second = await fetch(`${baseUrl}/api/other`);
       assert.equal(second.status, 404);
 
-      const third = await fetch(`${baseUrl}/api/other`);
+      const third = await fetch(`${baseUrl}/api/other`, { headers: { Origin: 'http://localhost:5173' } });
       const thirdBody = await third.json();
       assert.equal(third.status, 429);
+      assert.ok(Number(third.headers.get('retry-after')) > 0);
+      assert.match(third.headers.get('access-control-expose-headers') ?? '', /retry-after/i);
       assert.deepEqual(thirdBody, {
         success: false,
         message: 'Too many requests, please try again later.',

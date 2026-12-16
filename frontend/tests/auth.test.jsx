@@ -48,6 +48,23 @@ describe('Authentication pages, route protection, and session persistence', () =
     vi.clearAllMocks();
   });
 
+  it('keeps the token private and waits for Retry-After before a manual session retry', async () => {
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, 'test-session');
+    authApi.getMeApi.mockRejectedValueOnce({
+      response: { status: 429, headers: { 'retry-after': '1' }, data: { message: 'Too many requests' } },
+    }).mockResolvedValueOnce({ id: 'user1', role: 'developer' });
+    renderWithAuth(['/dashboard']);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/too many requests/i);
+    expect(getStoredToken()).toBe('test-session');
+    expect(screen.queryByText('Protected Dashboard Content')).toBeNull();
+    const retry = screen.getByRole('button', { name: /retry/i });
+    expect(retry).toBeDisabled();
+    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 2500 });
+    expect(authApi.getMeApi).toHaveBeenCalledTimes(1);
+    await userEvent.click(retry);
+    expect(await screen.findByText('Protected Dashboard Content')).toBeVisible();
+  });
+
   it('validates login fields, handles invalid credentials, and signs in cleanly', async () => {
     const user = userEvent.setup();
     authApi.loginApi.mockRejectedValueOnce({

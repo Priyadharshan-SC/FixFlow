@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import * as issuesApi from '../src/api/issues.api.js';
 import * as usersApi from '../src/api/users.api.js';
 import { IssuesExplorer } from '../src/components/issues/IssuesExplorer.jsx';
@@ -40,6 +40,19 @@ describe('Issues listing, filters, creation, and editing flows', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usersApi.listDevelopersApi.mockResolvedValue({ developers: [] });
+  });
+
+  it('respects a new URL search while the issue explorer stays mounted', async () => {
+    issuesApi.listIssuesApi.mockResolvedValue({ issues: [], pagination: { totalPages: 0 } });
+    renderIssuesTree(
+      <><Link to="/issues?search=second">New search</Link><IssuesExplorer /></>,
+      { initialEntries: ['/issues?search=first'] },
+    );
+    await userEvent.click(screen.getByText('New search'));
+    expect(screen.getByLabelText('Search issues')).toHaveValue('second');
+    expect(issuesApi.listIssuesApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'second' }), expect.any(Object),
+    );
   });
 
   it('handles issue list, empty state, error retry, filters, boolean false preservation, and pagination', async () => {

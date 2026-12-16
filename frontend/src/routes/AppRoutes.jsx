@@ -4,7 +4,7 @@ import { AppLayout } from '../components/layout/AppLayout.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { ActivityPage } from '../pages/ActivityPage.jsx';
 import { CreateIssuePage } from '../pages/CreateIssuePage.jsx';
-import { DashboardPage } from '../pages/DashboardPage.jsx';
+import { lazy, Suspense } from 'react';
 import { EditIssuePage } from '../pages/EditIssuePage.jsx';
 import { IssueDetailPage } from '../pages/IssueDetailPage.jsx';
 import { IssuesPage } from '../pages/IssuesPage.jsx';
@@ -15,6 +15,8 @@ import { ProfilePage } from '../pages/ProfilePage.jsx';
 import { RegisterPage } from '../pages/RegisterPage.jsx';
 import { ProtectedRoute } from './ProtectedRoute.jsx';
 import { PublicRoute } from './PublicRoute.jsx';
+
+const DashboardPage = lazy(() => import('../pages/DashboardPage.jsx').then(module => ({ default: module.DashboardPage })));
 
 function RootLandingRedirect() {
   const { isAuthenticated, isInitializing } = useAuth();
@@ -61,7 +63,11 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/dashboard" element={
+          <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+            <DashboardPage />
+          </Suspense>
+        } />
         <Route path="/issues" element={<IssuesPage />} />
         <Route path="/issues/my" element={<MyIssuesPage />} />
         <Route path="/issues/new" element={<CreateIssuePage />} />

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
 
 export function Modal({
@@ -13,17 +14,10 @@ export function Modal({
 }) {
   const titleId = useId();
   const descId = useId();
-  const dialogRef = useRef(null);
-  const previousFocusRef = useRef(null);
+  const dialogRef = useDialogFocus(isOpen);
 
   useEffect(() => {
     if (!isOpen) return undefined;
-
-    previousFocusRef.current = document.activeElement;
-    const focusTimer = setTimeout(() => {
-      dialogRef.current?.focus();
-    }, 0);
-
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && !closeDisabled) {
         onClose?.();
@@ -32,11 +26,7 @@ export function Modal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
-        previousFocusRef.current.focus();
-      }
     };
   }, [isOpen, onClose, closeDisabled]);
 
@@ -60,7 +50,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`w-full ${maxWidth} rounded-lg bg-[var(--ff-surface)] border border-[var(--ff-border)] p-5 text-[var(--ff-text)] shadow-xl focus:outline-none`}
+        className={`w-full ${maxWidth} max-h-[90dvh] overflow-y-auto rounded-lg bg-[var(--ff-surface)] border border-[var(--ff-border)] p-5 text-[var(--ff-text)] shadow-xl focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-3">
           <div>

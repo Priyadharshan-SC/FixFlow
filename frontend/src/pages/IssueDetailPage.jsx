@@ -13,7 +13,7 @@ import {
   getIssueByIdApi,
   updateIssueStatusApi,
 } from '../api/issues.api.js';
-import { listDevelopersApi } from '../api/users.api.js';
+import { useDeveloperDirectory } from '../hooks/useDeveloperDirectory.js';
 import { ActivityTimeline } from '../components/activity/ActivityTimeline.jsx';
 import { CommentsSection } from '../components/comments/CommentsSection.jsx';
 import { Avatar } from '../components/ui/Avatar.jsx';
@@ -53,8 +53,6 @@ export function IssueDetailPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  const [developers, setDevelopers] = useState([]);
-  const [devsLoaded, setDevsLoaded] = useState(false);
   const [selectedAssigneeId, setSelectedAssigneeId] = useState('');
   const [assigning, setAssigning] = useState(false);
   const [transitioningStatus, setTransitioningStatus] = useState('');
@@ -99,23 +97,7 @@ export function IssueDetailPage() {
     return () => controller.abort();
   }, [loadIssue]);
 
-  useEffect(() => {
-    if (!adminCanListDevs) return undefined;
-    const controller = new AbortController();
-    listDevelopersApi({ page: 1, limit: 100 }, { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setDevelopers(res.developers ?? []);
-          setDevsLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setDevsLoaded(true);
-        }
-      });
-    return () => controller.abort();
-  }, [adminCanListDevs]);
+  const { developers, state: directoryState, retry: retryDirectory } = useDeveloperDirectory(adminCanListDevs);
 
   const handleAssignSubmit = async (e) => {
     e.preventDefault();
@@ -364,7 +346,13 @@ export function IssueDetailPage() {
 
             {assignable && (
               <form onSubmit={handleAssignSubmit} className="space-y-2.5 pt-2 border-t border-[var(--ff-border)]">
-                {devsLoaded && developers.length === 0 ? (
+                {directoryState === "error" ? (
+                  <p role="alert" className="text-sm">
+                    Unable to load developers. <Button size="sm" onClick={retryDirectory}>Retry</Button>
+                  </p>
+                ) : directoryState === "loading" ? (
+                  <p role="status">Loading developers…</p>
+                ) : developers.length === 0 ? (
                   <p className="text-xs text-[var(--ff-text-muted)]">
                     No developer accounts available for assignment.
                   </p>

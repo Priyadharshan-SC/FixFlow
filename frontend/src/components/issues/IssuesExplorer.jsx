@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ListTodo, Plus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { listIssuesApi } from '../../api/issues.api.js';
-import { listDevelopersApi } from '../../api/users.api.js';
+import { useDeveloperDirectory } from '../../hooks/useDeveloperDirectory.js';
 import { ISSUE_LIMITS } from '../../constants/issue.constants.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
@@ -62,17 +62,18 @@ export function IssuesExplorer({
   const rawAssignedToMe = searchParams.get('assignedToMe');
   const rawReportedByMe = searchParams.get('reportedByMe');
 
-  const [searchInput, setSearchInput] = useState(urlSearch);
+  // Only a local edit may write back to the URL. Navigation wins over an old debounce.
+  const [draft, setDraft] = useState(null);
+  const searchInput = draft?.origin === urlSearch ? draft.value : urlSearch;
   const debouncedSearch = useDebounce(searchInput, 300);
 
   const [issues, setIssues] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [developers, setDevelopers] = useState([]);
 
   useEffect(() => {
-    setSearchInput(urlSearch);
+    setDraft(null);
   }, [urlSearch]);
 
   const updateQueryParams = useCallback(
@@ -87,7 +88,7 @@ export function IssuesExplorer({
   );
 
   useEffect(() => {
-    if (searchInput === debouncedSearch && debouncedSearch.trim() !== urlSearch.trim()) {
+    if (draft?.origin === urlSearch && searchInput === debouncedSearch && debouncedSearch.trim() !== urlSearch.trim()) {
       updateQueryParams((next) => {
         if (debouncedSearch.trim()) {
           next.set('search', debouncedSearch.trim());
@@ -97,24 +98,9 @@ export function IssuesExplorer({
         next.set('page', '1');
       });
     }
-  }, [debouncedSearch, searchInput, urlSearch, updateQueryParams]);
+  }, [draft, debouncedSearch, searchInput, urlSearch, updateQueryParams]);
 
-  useEffect(() => {
-    if (!adminCanListDevelopers || fixedScope) {
-      return undefined;
-    }
-    const controller = new AbortController();
-    listDevelopersApi({ page: 1, limit: 100 }, { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setDevelopers(res.developers ?? []);
-        }
-      })
-      .catch(() => {
-        // Non-critical filter enrichment failure should not block issue table
-      });
-    return () => controller.abort();
-  }, [adminCanListDevelopers, fixedScope]);
+  const { developers, state: directoryState, retry: retryDirectory } = useDeveloperDirectory(adminCanListDevelopers && !fixedScope);
 
   const fetchIssues = useCallback(
     async (signal) => {
@@ -198,9 +184,14 @@ export function IssuesExplorer({
 
   return (
     <div className="space-y-4">
+      {adminCanListDevelopers && !fixedScope && directoryState === "error" && (
+        <p role="alert" className="text-sm">
+          Unable to load developers. <Button size="sm" onClick={retryDirectory}>Retry</Button>
+        </p>
+      )}
       <IssueToolbar
         searchInput={searchInput}
-        onSearchChange={setSearchInput}
+        onSearchChange={value => setDraft({ origin: urlSearch, value })}
         status={status}
         onStatusChange={(nextStatus) =>
           updateQueryParams((next) => {
@@ -244,7 +235,7 @@ export function IssuesExplorer({
         }
         hasActiveFilters={hasActiveFilters}
         onClearFilters={() => {
-          setSearchInput('');
+          setDraft(null);
           setSearchParams(new URLSearchParams());
         }}
       />
@@ -264,7 +255,7 @@ export function IssuesExplorer({
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  setSearchInput('');
+                  setDraft(null);
                   setSearchParams(new URLSearchParams());
                 }}
               >

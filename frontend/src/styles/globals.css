@@ -11,8 +11,9 @@
   --ff-border-strong: #3A3D4A;
   --ff-text: #F4F4F5;
   --ff-text-secondary: #A1A1AA;
-  --ff-text-muted: #71717A;
-  --ff-accent: #7C6AE8;
+  --ff-text-muted: #9999A5;
+  --ff-accent: #A99BFF;
+  --ff-primary: #6451ce;
   --ff-accent-hover: #6D5AD6;
   --ff-accent-subtle: rgba(124, 106, 232, 0.14);
   --ff-success: #22C55E;
@@ -31,8 +32,9 @@
   --ff-border-strong: #C9CDD8;
   --ff-text: #111827;
   --ff-text-secondary: #4B5563;
-  --ff-text-muted: #6B7280;
+  --ff-text-muted: #596172;
   --ff-accent: #5B4AD1;
+  --ff-primary: var(--ff-accent);
   --ff-accent-hover: #4C3BBF;
   --ff-accent-subtle: rgba(91, 74, 209, 0.1);
   --ff-success: #16A34A;
@@ -75,3 +77,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+[data-theme='light'] :is(.text-red-400, .text-rose-400) { color: #b91c1c; }
+[data-theme='light'] .text-sky-400 { color: #03628c; }
+[data-theme='light'] :is(.text-yellow-400, .text-amber-400, .text-orange-400) { color: #884000; }
+[data-theme='light'] .text-emerald-400 { color: #046447; }
+[data-theme='light'] .text-zinc-400 { color: #52525b; }

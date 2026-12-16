@@ -6,7 +6,8 @@ import {
   registerUnauthorizedHandler,
   setStoredToken,
 } from '../api/client.js';
-import { isRequestCanceled } from '../utils/errors.js';
+import { Button } from '../components/ui/Button.jsx';
+import { extractApiError, isRequestCanceled } from '../utils/errors.js';
 import { useToast } from './ToastContext.jsx';
 
 export const AuthContext = createContext(null);
@@ -16,6 +17,9 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getStoredToken());
   const [user, setUser] = useState(null);
   const [isInitializing, setIsInitializing] = useState(() => Boolean(getStoredToken()));
+  const [restoreError, setRestoreError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [waiting, setWaiting] = useState(false);
   const [sessionNotice, setSessionNotice] = useState('');
 
   // Incremented on every login/register/logout/expiry so stale /auth/me calls cannot override newer state
@@ -57,6 +61,7 @@ export function AuthProvider({ children }) {
 
     const controller = new AbortController();
     const epochAtStart = authEpochRef.current;
+    let timer;
 
     (async () => {
       try {
@@ -78,17 +83,27 @@ export function AuthProvider({ children }) {
         if (authEpochRef.current !== epochAtStart) {
           return;
         }
+        const failure = extractApiError(err, 'Unable to check your session.');
+        if (failure.status === 429 || failure.status >= 500 || !failure.status) {
+          setRestoreError(failure.message);
+          if (failure.retryAfter) {
+            setWaiting(true);
+            timer = setTimeout(() => setWaiting(false), failure.retryAfter * 1000);
+          }
+          return;
+        }
         clearSessionState();
-        if (err?.response?.status === 401) {
+        if (failure.status === 401) {
           setSessionNotice('Your previous session expired. Please sign in again.');
         }
       }
     })();
 
     return () => {
+      clearTimeout(timer);
       controller.abort();
     };
-  }, [clearSessionState]);
+  }, [clearSessionState, attempt]);
 
   const login = useCallback(async ({ email, password }) => {
     const nextEpoch = authEpochRef.current + 1;
@@ -136,6 +151,24 @@ export function AuthProvider({ children }) {
   const clearSessionNotice = useCallback(() => {
     setSessionNotice('');
   }, []);
+
+  if (restoreError) {
+    return (
+      <main className="mx-auto max-w-md p-6 space-y-4">
+        <h1>Unable to restore your session</h1>
+        <p role="alert">{restoreError}</p>
+        <Button disabled={waiting} onClick={() => {
+          setRestoreError(null);
+          setAttempt(value => value + 1);
+        }}>Retry</Button>
+        <Button variant="secondary" onClick={() => {
+          setRestoreError(null);
+          logout();
+          setAttempt(value => value + 1);
+        }}>Log out</Button>
+      </main>
+    );
+  }
 
   return (
     <AuthContext.Provider

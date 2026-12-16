@@ -107,7 +107,7 @@ export function SidebarNavContent({ collapsed = false, onNavigate, onToggleColla
         <Link
           to="/issues/new"
           onClick={onNavigate}
-          className={`flex items-center justify-center gap-2 h-8 rounded-md bg-[var(--ff-accent)] hover:bg-[var(--ff-accent-hover)] text-white text-xs font-medium transition-colors ${
+          className={`flex items-center justify-center gap-2 h-8 rounded-md bg-[var(--ff-primary)] hover:bg-[var(--ff-accent-hover)] text-white text-xs font-medium transition-colors ${
             collapsed ? 'px-0' : 'px-3'
           }`}
           title="New Issue"

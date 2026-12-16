@@ -31,8 +31,14 @@ export function extractApiError(error, fallbackMessage = 'An unexpected error oc
     }
 
     let message = data?.message || fallbackMessage;
-    if (status === 429 && !data?.message) {
-      message = 'Too many requests. Please wait a moment and try again.';
+    if (status === 429) {
+      const header = error.response.headers?.['retry-after'];
+      const delay = Number(header);
+      const seconds = Number.isFinite(delay) ? delay : (Date.parse(header) - Date.now()) / 1000;
+      const retryAfter = seconds > 0 ? Math.ceil(seconds) : 0;
+      message = data?.message || 'Too many requests.';
+      if (retryAfter) message += ' Wait ' + retryAfter + ' seconds before retrying.';
+      return { status, message, fieldErrors, canceled: false, retryAfter };
     } else if (!data?.message && status >= 500) {
       message = 'Server error occurred. Please try again.';
     }

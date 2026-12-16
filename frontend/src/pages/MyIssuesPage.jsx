@@ -28,7 +28,7 @@ export function MyIssuesPage() {
             onClick={() => handleTabChange('assigned')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
               activeTab === 'assigned'
-                ? 'bg-[var(--ff-accent)] text-white'
+                ? 'bg-[var(--ff-primary)] text-white'
                 : 'text-[var(--ff-text-secondary)] hover:text-[var(--ff-text)]'
             }`}
           >
@@ -41,7 +41,7 @@ export function MyIssuesPage() {
             onClick={() => handleTabChange('reported')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
               activeTab === 'reported'
-                ? 'bg-[var(--ff-accent)] text-white'
+                ? 'bg-[var(--ff-primary)] text-white'
                 : 'text-[var(--ff-text-secondary)] hover:text-[var(--ff-text)]'
             }`}
           >

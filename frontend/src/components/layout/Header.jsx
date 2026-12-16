@@ -15,14 +15,20 @@ export function Header({ title, onOpenMobileMenu }) {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (event.key === 'Escape' && menuOpen) {
+        setMenuOpen(false);
+        menuContainerRef.current?.querySelector('button')?.focus();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (!searchInputRef.current?.getClientRects().length) return;
         event.preventDefault();
         searchInputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [menuOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
