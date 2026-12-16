@@ -62,3 +62,36 @@ How Code0 was used during Phase 1 (Project Initialization).
 These were Code0-assisted checks in this session. They are not represented
 as independent user verification; the user still needs to review the diff,
 audit warnings, and final status personally before committing or merging.
+
+## Phase 1.5 — Security Remediation (Code0-assisted)
+
+- Code0 planned Phase 1.5 (work item `6b20db07…`), applied the user's six
+  corrections (derived-not-hardcoded engines; mandatory live probes in the
+  approved command set; audit exit codes distinguished from severity
+  criteria; `.code0` content inspection before any tracking recommendation;
+  vite + plugin-react as a coordinated change; review package generated
+  regardless of outcome), and executed after approval via **Run all**.
+- Code0 investigated the Phase 1 PASS-vs-failed-verification contradiction
+  (audit legs exit non-zero while vulnerabilities exist) and the Git state
+  (`df13595` bundles all Phase 1 files; abandoned item `6b20bef4…` left
+  untouched).
+- Code0 remediated one dependency at a time — zod 4.6.7, mongoose 9.13.5 /
+  mongodb 7.9.0, react-router-dom 7.18.7, then vite 7.3.8 + plugin-react
+  5.1.0 + esbuild 0.25.12 (+ picomatch 4.0.4) — verifying after each step.
+  With no per-package install command approved, Code0 edited manifests/
+  lockfiles to target versions and used `npm ci` integrity failures as the
+  registry oracle, correcting mistyped hashes from registry values (never
+  suppressing a warning). Key dead ends found and avoided: vite 8 has no
+  compatible plugin-react yet (ERESOLVE); vite 6.4.7 does not exist in this
+  registry (404); vite 7.3.1 and picomatch 4.0.3 are themselves vulnerable.
+- Code0 ran the full regression (versions, `npm ci` ×2, audits ×2,
+  `node --check`, backend live GET, frontend build + dev-serve probes,
+  ignore checks) — both audits now exit 0 with zero findings.
+- Code0 updated `docs/FINAL_VERIFICATION.md`, `docs/DEVELOPMENT_LOG.md`,
+  `docs/TESTING.md`, this log, and `README.md`, and generated the local-only
+  `gpt/phase-1.5/` review package (8 files, gitignored).
+
+As before, these are Code0-assisted activities in this session, **not**
+independent user verification — that remains for the user to complete
+personally before committing or merging. No commit, merge, push, or Phase 2
+work was performed.

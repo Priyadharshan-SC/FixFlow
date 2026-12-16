@@ -1,29 +1,79 @@
-import 'dotenv/config';
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import morgan from 'morgan';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadEnv } from './config/env.js';
+import {
+  connectDatabase,
+  disconnectDatabase,
+  sanitizeDatabaseMessage,
+} from './config/database.js';
+import { createApp } from './app.js';
+import { createGracefulShutdown } from './utils/gracefulShutdown.js';
 
-const app = express();
-const PORT = process.env.PORT || 5000;
+function isExecutedDirectly() {
+  if (!process.argv[1]) {
+    return false;
+  }
 
-// Baseline middleware (Phase 1: boot only — no auth, no database, no business APIs)
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-if (process.env.NODE_ENV !== 'production') {
-  app.use(morgan('dev'));
+  try {
+    const entryPath = fs.realpathSync(path.resolve(process.argv[1]));
+    const modulePath = fs.realpathSync(fileURLToPath(import.meta.url));
+    if (process.platform === 'win32') {
+      return entryPath.toLowerCase() === modulePath.toLowerCase();
+    }
+    return entryPath === modulePath;
+  } catch {
+    return false;
+  }
 }
 
-// Startup verification route only. Real API routes arrive in Phase 2.
-app.get('/', (req, res) => {
-  res.json({
-    name: 'FixFlow API',
-    phase: 1,
-    status: 'running',
-  });
-});
+/**
+ * Validate environment, connect to MongoDB, start HTTP server, and bind shutdown signals.
+ */
+export async function startServer({
+  env,
+  connectDb = connectDatabase,
+  disconnectDb = disconnectDatabase,
+  buildApp = createApp,
+  logger = console,
+  registerSignals = true,
+} = {}) {
+  const resolvedEnv = env ?? loadEnv();
 
-app.listen(PORT, () => {
-  console.log(`FixFlow backend (Phase 1) listening on port ${PORT}`);
-});
+  await connectDb(resolvedEnv.MONGO_URI, { logger });
+
+  const app = buildApp({ env: resolvedEnv, logger });
+
+  const server = await new Promise((resolve, reject) => {
+    const httpServer = app.listen(resolvedEnv.PORT, () => {
+      logger.info(
+        `[server] FixFlow backend (Phase 5) listening on port ${resolvedEnv.PORT} in ${resolvedEnv.NODE_ENV} mode`,
+      );
+      resolve(httpServer);
+    });
+
+    httpServer.once('error', (err) => {
+      reject(err);
+    });
+  });
+
+  const shutdown = createGracefulShutdown({
+    server,
+    disconnectDatabase: disconnectDb,
+    logger,
+  });
+
+  if (registerSignals) {
+    process.once('SIGINT', () => shutdown('SIGINT'));
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+  }
+
+  return { server, app, env: resolvedEnv, shutdown };
+}
+
+if (isExecutedDirectly()) {
+  startServer().catch((err) => {
+    console.error(`[startup] Backend failed to start: ${sanitizeDatabaseMessage(err?.message)}`);
+    process.exit(1);
+  });
+}

@@ -9,6 +9,9 @@ node_modules/
 # Build output
 dist/
 
+# Local external review packages (never committed)
+gpt/
+
 # Logs
 *.log
 npm-debug.log*

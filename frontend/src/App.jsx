@@ -1,25 +1,22 @@
-import reactLogo from './assets/react.svg';
-import viteLogo from '/vite.svg';
-import './App.css';
+import { BrowserRouter } from 'react-router-dom';
+import { ToastContainer } from './components/ui/Toast.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
+import { AppRoutes } from './routes/AppRoutes.jsx';
 
-// Phase 1: the default Vite template entry is kept as-is. No FixFlow UI,
-// pages, or routing are implemented in this phase.
-function App() {
+export function App() {
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank" rel="noreferrer">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank" rel="noreferrer">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>FixFlow</h1>
-      <p className="read-the-docs">
-        Phase 1 scaffold — frontend UI arrives in a later phase.
-      </p>
-    </>
+    <BrowserRouter>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AppRoutes />
+            <ToastContainer />
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </BrowserRouter>
   );
 }
 
